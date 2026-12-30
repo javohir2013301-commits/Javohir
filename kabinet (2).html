@@ -1,0 +1,87 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px 16px 120px;background:#0e1117;color:#eef0f4;font:15px system-ui,sans-serif;overflow-wrap:anywhere}
+.card{background:#171b24;border:1px solid #252b37;border-radius:20px;padding:18px;margin-bottom:12px}
+.big{font-size:36px;font-weight:700;margin:6px 0}small{color:#8c94a6}h2{font-size:20px;margin:6px 4px 14px}
+input,select,textarea{width:100%;background:#0e1117;color:inherit;border:1px solid #2c3342;border-radius:14px;padding:13px;margin-top:10px;font:inherit}
+button{width:100%;border:0;border-radius:99px;padding:14px;margin-top:12px;background:#d9b66f;color:#171309;font:600 15px system-ui}
+button.alt{background:#232a37;color:#eef0f4}button:disabled{opacity:.5}
+nav{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;background:#171b24ee;border:1px solid #2c3342;border-radius:99px;padding:8px}
+nav button{width:58px;height:58px;border-radius:50%;margin:0;padding:0;background:none;color:#8c94a6;font-size:11px}
+nav button.on{background:#d9b66f;color:#171309}nav b{display:block;font-size:19px;font-weight:400}
+.page{display:none}.page.on{display:block;animation:in .25s}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+#toast{position:fixed;left:16px;right:16px;top:16px;padding:14px;border-radius:16px;background:#eef0f4;color:#111;display:none;z-index:2}
+audio{width:100%;margin-top:10px}
+#home>.card{background:linear-gradient(135deg,#171b24,#3a2f17,#171b24);background-size:300% 300%;animation:flow 7s ease infinite}@keyframes flow{50%{background-position:100% 100%}}
+.eq{display:flex;gap:4px;height:28px;align-items:flex-end;margin-top:12px}.eq i{flex:1;background:#d9b66f;border-radius:4px;animation:eq 1s ease-in-out infinite alternate}@keyframes eq{from{height:15%}to{height:100%}}
+.fx{position:fixed;pointer-events:none;z-index:9;color:#d9b66f}
+#fab{position:fixed;right:14px;bottom:110px;width:56px;height:56px;margin:0;padding:0;border-radius:50%;touch-action:none;z-index:5;box-shadow:0 0 0 0 #d9b66f88;animation:pulse 2s infinite}@keyframes pulse{70%{box-shadow:0 0 0 14px #d9b66f00}}
+#chat{display:none;position:fixed;left:10px;right:10px;bottom:100px;max-height:65%;overflow:auto;z-index:4;box-shadow:0 10px 40px #000}#chat p{white-space:pre-wrap;padding:10px 14px;border-radius:16px;background:#232a37}#chat p.me{background:#3a2f17}
+</style></head><body><div id="toast"></div>
+<section class="page on" id="home"><div class="card"><small id="hello">Yuklanmoqda…</small><div class="big" id="balance">—</div><small id="tariff"></small><div class="eq"></div></div>
+ <h2>Tariflar</h2><div id="tariffs"></div><h2>Buyurtmalarim</h2><div id="orders"></div></section>
+<section class="page" id="song"><h2>Qo‘shiq yaratish</h2><div class="card">
+ <select id="topics" onchange="$('topic').value=this.value"></select><input id="topic" placeholder="Kim haqida, nima uchun?">
+ <select id="voices"></select><select id="genres"></select><select id="len"></select>
+ <textarea id="text" rows="8" placeholder="Qo‘shiq matni"></textarea>
+ <button class="alt" onclick="ai(this)">AI matn yozsin</button><button onclick="order(this)">Buyurtma berish</button></div></section>
+<section class="page" id="pay"><h2>Hisobni to‘ldirish</h2><div class="card"><small>Karta raqami</small><div class="big" id="card" style="font-size:22px"></div>
+ <button class="alt" onclick="copy(d.card)">Nusxalash</button><input id="amount" type="number" inputmode="numeric" placeholder="Summa (so‘m)">
+ <input id="photo" type="file" accept="image/*"><button onclick="receipt(this)">Chekni yuborish</button></div><div id="history"></div></section>
+<section class="page" id="samples"><h2>Namunalar</h2><div id="list"></div></section>
+<section class="page" id="more"><h2>Taklif</h2><div class="card"><p id="info" style="white-space:pre-line"></p><small id="rule"></small><div class="big" id="invited"></div><button onclick="share()">Ulashish</button><button class="alt" onclick="copy(link())">Havolani nusxalash</button></div>
+ <div class="card"><button class="alt" onclick="tg.openTelegramLink('https://t.me/'+d.admin)">Admin bilan bog‘lanish</button></div></section>
+<nav></nav>
+<div class="card" id="chat"><b>AI yordamchi</b><div id="msgs"></div><input id="q" placeholder="Savolingiz"><button onclick="ask(this)">So‘rash</button>
+<button class="alt" onclick="document.querySelectorAll('nav button')[2].click();$('chat').style.display='none'">Chek yuklash</button></div>
+<button id="fab">AI</button>
+<script>
+const tg=Telegram.WebApp;tg.ready();tg.expand();
+let d,timer;const $=i=>document.getElementById(i),som=n=>n.toLocaleString('ru-RU')+' so‘m',clean=s=>s.replace(/^[^A-Za-z0-9]+/,'');
+[['home','⌂','Asosiy'],['song','♪','Qo‘shiq'],['pay','＋','Hisob'],['samples','▷','Tinglash'],['more','⋯','Yana']].forEach(([id,i,t],n)=>{const b=document.createElement('button');b.innerHTML=`<b>${i}</b>${t}`;if(!n)b.className='on';
+ b.onclick=()=>{document.querySelectorAll('.page,nav button').forEach(e=>e.classList.remove('on'));$(id).classList.add('on');b.classList.add('on');scrollTo(0,0)};document.querySelector('nav').append(b)});
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(timer);timer=setTimeout(()=>e.style.display='none',4000)}
+async function api(path,body){const h={'X-Init-Data':tg.initData},form=body instanceof FormData;if(body&&!form)h['Content-Type']='application/json';
+ const r=await fetch('api/'+path,{method:body?'POST':'GET',headers:h,body:body&&(form?body:JSON.stringify(body))});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+async function run(btn,fn){btn.disabled=true;try{await fn()}catch(e){toast(e.message)}btn.disabled=false}
+function add(box,title,sub){const c=document.createElement('div'),s=document.createElement('small');c.className='card';c.textContent=title;s.textContent=sub;c.append(document.createElement('br'),s);$(box).append(c);return c}
+function button(parent,text,fn){const b=document.createElement('button');b.className='alt';b.textContent=text;b.onclick=()=>run(b,()=>fn(b));parent.append(b)}
+function options(id,list){if(!$(id).length)list.forEach(x=>$(id).add(new Option(clean(x),x)))}
+const link=()=>`https://t.me/${d.bot}?start=ref_${d.id}`;
+const copy=t=>navigator.clipboard.writeText(t).then(()=>toast('Nusxalandi'),()=>toast(t));
+const share=()=>tg.openTelegramLink('https://t.me/share/url?url='+encodeURIComponent(link()));
+async function load(){d=await api('me');$('hello').textContent=d.name+' · balans';count(d.balance);
+ $('tariff').textContent=d.phase=='active'?`${d.tariff.toUpperCase()}: ${d.songs} ta qo‘shiq qoldi`:d.phase=='bonus'?'Bonus davri'+(d.bonusToday?'':' (bugun ishlatilgan)'):'Faol tarif yo‘q';
+ $('card').textContent=d.card;$('rule').textContent=`1 do‘st = ${som(d.bonus)}. Taklif qilinganlar:`;$('invited').textContent=d.invited;$('info').textContent=`Do‘stingiz qo‘shilsa: +${som(d.bonus)}\nDo‘stingiz birinchi marta hisob to‘ldirsa: yana +${som(d.topBonus)}`;
+ options('topics',d.topics);options('voices',d.voices);options('genres',d.genres);
+ const paid=d.phase=='none'||d.phase=='expired';$('len').replaceChildren();
+ if(paid){$('len').add(new Option('1-2 daqiqa · '+som(d.short),''));$('len').add(new Option('3 daqiqa · '+som(d.full),'1'))}
+ else $('len').add(new Option(d.phase=='bonus'?'Bonus qo‘shiq':d.cooldown?'Kutmasdan · '+som(d.short):'Tarif hisobidan',''));
+ ['orders','history','tariffs'].forEach(i=>$(i).replaceChildren());
+ ['plus','pro'].forEach(n=>{const [price,songs,days]=d[n];button(add('tariffs',n.toUpperCase()+' · '+som(price),`${songs} ta qo‘shiq, ${days} kun`),'Sotib olish',async()=>{tg.showConfirm(`${som(price)} yechiladi. Davom etasizmi?`,ok=>{if(ok)api('tariff',{name:n}).then(r=>{toast(r.message);load()}).catch(e=>toast(e.message))})})});
+ d.orders.forEach(o=>add('orders',o[0],`${clean(o[1])} · ${o[2]} · ${o[3].slice(0,10)}`));if(!d.orders.length)add('orders','Hali buyurtma yo‘q','');
+ const st={accepted:'Tasdiqlangan',pending:'Tekshirilmoqda',rejected:'Rad etilgan',fraud:'Soxta'};
+ d.history.forEach(h=>add('history',som(h[0]),(st[h[1]]||h[1])+' · '+h[2].slice(0,10)));
+ if(!$('list').childElementCount)d.samples.forEach(([id,title,desc])=>button(add('list',title||'',desc||''),'Tinglash',async b=>{const r=await fetch('api/sample?id='+id,{headers:{'X-Init-Data':tg.initData}});if(!r.ok)throw Error((await r.json()).error);
+  const a=document.createElement('audio');a.controls=true;a.src=URL.createObjectURL(await r.blob());b.replaceWith(a);a.play().catch(()=>{})}))}
+const form=()=>({topic:$('topic').value||$('topics').value,voice:$('voices').value,genre:$('genres').value,text:$('text').value,full:!!$('len').value});
+const ai=b=>run(b,async()=>{toast('Matn yozilmoqda…');$('text').value=(await api('lyrics',form())).text});
+const order=b=>run(b,async()=>{toast((await api('order',form())).message);$('text').value='';await load()});
+const receipt=b=>run(b,async()=>{const f=new FormData();f.append('amount',$('amount').value);if($('photo').files[0])f.append('photo',$('photo').files[0]);toast('Chek tekshirilmoqda…');toast((await api('receipt',f)).message);$('photo').value='';await load()});
+function say(text,cls){const p=document.createElement('p');p.textContent=text;p.className=cls||'';$('msgs').append(p);$('chat').scrollTop=1e6}
+const ask=b=>run(b,async()=>{const q=$('q').value.trim();if(!q)return;say(q,'me');$('q').value='';say((await api('ask',{q})).text)});
+let start,moved;const fab=$('fab'),clamp=(v,max)=>Math.min(Math.max(v,4),max-60);
+fab.onpointerdown=e=>{fab.setPointerCapture(e.pointerId);const r=fab.getBoundingClientRect();start=[e.clientX,e.clientY,r.left,r.top];moved=false;tg.disableVerticalSwipes?.()};
+fab.onpointermove=e=>{if(!start)return;const x=e.clientX-start[0],y=e.clientY-start[1];if(Math.hypot(x,y)>6)moved=true;if(moved)Object.assign(fab.style,{left:clamp(start[2]+x,innerWidth)+'px',top:clamp(start[3]+y,innerHeight)+'px',right:'auto',bottom:'auto'})};
+fab.onpointerup=fab.onpointercancel=()=>{start=null};
+fab.onclick=()=>{if(moved)return;const c=$('chat');c.style.display=c.style.display=='block'?'none':'block';if(!$('msgs').childElementCount)say('Salom! Bot, kabinet yoki to‘lov haqida so‘rang.')};
+for(let i=0;i<24;i++){const b=document.createElement('i');b.style.animationDelay=-Math.random()*2+'s';document.querySelector('.eq').append(b)}
+function fly(ch,x,y,dx,dy,ms){const e=document.createElement('span');e.className='fx';e.textContent=ch;e.style.left=x+'px';e.style.top=y+'px';document.body.append(e);
+ e.animate([{opacity:1},{transform:`translate(${dx}px,${dy}px) rotate(${dx}deg)`,opacity:0}],{duration:ms,easing:'ease-out'}).onfinish=()=>e.remove()}
+addEventListener('click',e=>{if(e.target.closest('button'))for(let i=0;i<7;i++)fly('♪♫✦'[i%3],e.clientX,e.clientY,(Math.random()-.5)*200,(Math.random()-.7)*200,1000)});
+setInterval(()=>{if(!document.hidden)fly('♪',Math.random()*innerWidth,innerHeight-90,(Math.random()-.5)*80,-innerHeight*.7,5000)},1500);
+function count(n){const t0=performance.now();(function step(t){const p=Math.min(Math.max((t-t0)/900,0),1);$('balance').textContent=som(Math.round(n*p));if(p<1)requestAnimationFrame(step)})(t0)}
+load().catch(e=>$('hello').textContent=e.message);
+</script></body></html>
